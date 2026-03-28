@@ -1,0 +1,53 @@
+# 推送至 main 時建置並將 dist 推送到 gh-pages 分支（GitHub Pages 專案站）。
+#
+# 後台設定：
+# 1. Repo → Settings → Secrets and variables → Actions：新增
+#    VITE_SUPABASE_URL、VITE_SUPABASE_ANON_KEY（與本機 .env 相同）
+# 2. Repo → Settings → Pages：Source 選 gh-pages / (root)
+# 3. Supabase → Auth → URL：加入 https://<user>.github.io/<repo>/**
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-gh-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        env:
+          # 與 GitHub Pages 專案站路徑一致：https://<user>.github.io/<repo>/
+          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Deploy to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          force_orphan: true

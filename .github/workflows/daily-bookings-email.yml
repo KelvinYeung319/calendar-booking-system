@@ -1,0 +1,39 @@
+# 每日將「今天」的預約清單寄給管理員（Resend，免費額度見 https://resend.com）。
+# 「早上 6 點」預設為 Asia/Taipei：對應 cron UTC 22:00（前一日）。
+# 若需其他時區，請改 cron 或 TIMEZONE，兩者需一致。
+
+name: Daily bookings email
+
+on:
+  schedule:
+    - cron: '0 22 * * *' # 22:00 UTC ≈ 06:00 隔日 Asia/Taipei
+  workflow_dispatch: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Send daily bookings email
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ secrets.RESEND_FROM_EMAIL }}
+          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+          TIMEZONE: Asia/Taipei
+          RESEND_FROM_NAME: ${{ secrets.RESEND_FROM_NAME }}
+        run: node scripts/send-daily-bookings.mjs
